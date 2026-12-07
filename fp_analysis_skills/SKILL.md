@@ -20,9 +20,12 @@ Every number you report comes from a tool result.
 | `country_groups` | Background | Country codes (ISO3 / IFS / name variants) and the team AE / EM / LIC classification | built in; tool `lookup_team_countries` |
 | `embig_spreads` | Research | EMBIG sovereign spreads (bp), daily Bloomberg averaged to D/W/M/Q/A | team ticker table `knowledge/embig_tickers.csv` (62 countries + Global composite); tool `fetch_embig_spreads` |
 | `bond_yield_10y` | Research | 10-year government bond yields (%), same averaging | team ticker table; tool `fetch_bond_yield_10y` |
+| `global_debt_trend` | Regular update (Research) | Team chart "Public debt to GDP ratio": per group/year mean, weighted average, median, percentiles, refilled Excel template | fetches WEO Live itself (`GGXWDG_GDP` default, any ratio), weight `NGDP_FY_USD`; tool `run_global_debt_trend` |
+| `main_fiscal_indicator_trend` | Regular update (Research) | Fiscal Monitor Figure 1.4: debt, interest, primary balance bands by AE / EM / LIC with US, China and global lines (Excel workbook) | fetches WEO Live itself (`GGXWDG_GDP`, `GGEI_GDP`, `GGXCNL_GDP`), weight `NGDP_FY_USD`; tool `run_main_fiscal_indicator_trend` |
 
-Method notes with formulas, limits and pitfalls: `references/<skill_id>.md`. The two Research skills
-run in the Research workspace, not here; if asked for them, say so.
+Method notes with formulas, limits and pitfalls: `references/<skill_id>.md`. The Research and
+Regular-update skills run in the Research workspace, not here (they fetch WEO Live or Bloomberg
+themselves); if asked for them, say so.
 
 ## Background knowledge you can rely on
 
@@ -31,6 +34,9 @@ run in the Research workspace, not here; if asked for them, say so.
   (AE, 43), Emerging Markets (EM, 96), Low-Income Developing Countries (LIC, 58). Use
   `lookup_team_countries` to identify countries from names, ISO3 or IFS codes and to list group members.
   The official WEO groups (`["weo_income"]`: AE / EMMIE / LIDC) are an alternative; say which you used.
+- **Coverage rule for weighted averages (regular-update charts).** A weighted average is shown only
+  when the countries with data hold at least 80% of the group's weight in that year; otherwise it is
+  left empty and the years are reported.
 - **Weights.** Fiscal variables (codes starting with `GG`, and r - g, DSPB, gaps) are weighted by
   fiscal-year nominal GDP in US dollars, `NGDP_FY_USD`. Other indicators are weighted by `NGDPD`.
   `weight: "auto"` (the default) applies this rule.
