@@ -25,7 +25,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
-from . import aggregate, bloomberg, countries, fiscal
+from . import aggregate, bloomberg, chart_updates, countries, fiscal
 from .panel import PanelError, to_annual_panel
 from .registry import catalog, check_requirements, get_skill
 
@@ -38,21 +38,26 @@ WEO_INCOME_GROUPS = ["Advanced Economies", "Emerging Market and Middle-Income Ec
 # --------------------------------------------------------------------------------------------
 # Configuration hooks (set once by the app; defaults work inside the web app's folder)
 # --------------------------------------------------------------------------------------------
-_config: dict[str, Any] = {"fetcher": None, "ticker_paths": {}, "group_expander": None, "output_saver": None}
+_config: dict[str, Any] = {"fetcher": None, "ticker_paths": {}, "group_expander": None, "output_saver": None,
+                           "weo_fetcher": None, "chart_output_dir": None}
 
 
 def configure(*, fetcher: Callable | None = None, ticker_paths: dict[str, str] | None = None,
               group_expander: Callable[[str], dict] | None = None,
-              output_saver: Callable[[dict, dict], None] | None = None) -> None:
+              output_saver: Callable[[dict, dict], None] | None = None,
+              weo_fetcher: Callable | None = None, chart_output_dir: str | None = None) -> None:
     """Inject dependencies. All optional.
 
-    fetcher(database, key, start, end) -> DataFrame   default: imf_datatools.get_idata_data
+    fetcher(database, key, start, end) -> DataFrame   default: imf_datatools.get_idata_data (Bloomberg skills)
     ticker_paths {"embig_spreads": path, "bond_yield_10y": path}   default: knowledge/embig_tickers.csv, data/bond_yield_10y_tickers.csv
     group_expander(name) -> {"countries": [...]}       default: idata_client.expand_country_group
     output_saver(handoff, output)                     default: dataset_store.save_output
+    weo_fetcher(database, key, start, end) -> long DataFrame   default: get_idata_data(..., longformat=True)
+    chart_output_dir                                  folder for the chart workbooks; default ~/Downloads
     """
     for key, value in {"fetcher": fetcher, "ticker_paths": ticker_paths, "group_expander": group_expander,
-                       "output_saver": output_saver}.items():
+                       "output_saver": output_saver, "weo_fetcher": weo_fetcher,
+                       "chart_output_dir": chart_output_dir}.items():
         if value is not None:
             _config[key] = value
 
@@ -92,6 +97,41 @@ RESEARCH_TOOLS = [
         "frequency. Use directly when the economist asks for 10-year (sovereign/government) bond yields.",
         {"frequency": _FREQ, "start_period": _NULLABLE_STR, "end_period": _NULLABLE_STR, "countries": _COUNTRIES}),
 ]
+_YEAR = {"type": ["integer", "null"]}
+_COVERAGE = {"type": ["number", "null"],
+             "description": "Minimum share (%) of the group's weight held by countries with data for a weighted "
+                            "average to be shown; default 80."}
+_WEIGHT = {"type": ["string", "null"],
+           "description": "WEO Live weight code; default NGDP_FY_USD (fiscal-year nominal GDP in USD), "
+                          "'none' for simple means."}
+CHART_TOOLS = [
+    _fn("run_global_debt_trend",
+        "Skill global_debt_trend (regular-update chart). Fetches the indicator and its weight for all countries "
+        "from WEO Live (IMF.RES.WEO:WEO_LIVE), computes per group and year the mean, weighted average, median, "
+        "p25/p75, p10/p90, interquartile and 10-90 range, and refills the team Excel chart template. Default: "
+        "general government gross debt (GGXWDG_GDP) for Global, United States and China from 2000, weighted by "
+        "NGDP_FY_USD. Use when the economist asks to update the global debt chart or a global trend chart.",
+        {"indicator": {"type": ["string", "null"],
+                       "description": "WEO Live code of a ratio, rate or per-capita indicator; default GGXWDG_GDP."},
+         "weight": _WEIGHT,
+         "groups": {"type": ["array", "null"], "items": {"type": "string"},
+                    "description": "Blocks in chart order; default ['Global', 'USA', 'CHN']. Each: 'Global', "
+                                   "'AE' / 'EM' / 'LIC', an ISO3 code or country name, or '<group> excl. <ISO3>'. "
+                                   "The template chart plots the first three blocks."},
+         "start_year": _YEAR, "end_year": _YEAR, "min_weight_coverage": _COVERAGE}),
+    _fn("run_main_fiscal_indicator_trend",
+        "Skill main_fiscal_indicator_trend (Fiscal Monitor Figure 1.4). Fetches GGXWDG_GDP, GGEI_GDP, "
+        "GGXCNL_GDP and the weight from WEO Live and builds the 3 x 3 panel workbook: debt, interest and "
+        "primary balance (% of GDP) for AE / EM / LIC with interquartile bands, weighted averages "
+        "(AE excl. US, EM excl. China), the United States, China and the global weighted average.",
+        {"weight": _WEIGHT, "start_year": _YEAR, "end_year": _YEAR, "min_weight_coverage": _COVERAGE,
+         "first_projection_year": {"type": ["integer", "null"],
+                                   "description": "First WEO projection year (noted in the workbook); default "
+                                                  "the current year."}}),
+]
+_CHART_TOOL_SKILLS = {"run_global_debt_trend": "global_debt_trend",
+                      "run_main_fiscal_indicator_trend": "main_fiscal_indicator_trend"}
+RESEARCH_TOOLS.extend(CHART_TOOLS)
 RESEARCH_TOOL_NAMES = {tool["function"]["name"] for tool in RESEARCH_TOOLS}
 _RESEARCH_SERIES = {"fetch_embig_spreads": "embig_spreads", "fetch_bond_yield_10y": "bond_yield_10y"}
 
@@ -128,9 +168,39 @@ RESEARCH_PROMPT_ADDENDUM += (
 )
 
 
+def _register_frame(state: dict[str, Any], frame: pd.DataFrame, lineage: dict[str, Any]) -> str:
+    """Same contract as external_tool_result: the turn's frame is saved as one dataset."""
+    state["frame"] = frame
+    retrieved = state.setdefault("retrieved_frames", {})
+    retrieval_id = f"retrieval_{len(retrieved) + 1}"
+    lineage_list = [{**lineage, "retrieval_id": retrieval_id}]
+    retrieved[retrieval_id] = {"frame": frame.copy(), "source": lineage.get("source", ""),
+                               "request": lineage.get("request", {}), "lineage": lineage_list}
+    state["frame_lineage"] = lineage_list
+    return retrieval_id
+
+
+def chart_tool_result(name: str, arguments: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    skill_id = _CHART_TOOL_SKILLS[name]
+    params = {key: value for key, value in arguments.items() if value is not None}
+    try:
+        run = chart_updates.run_chart_update(skill_id, params, _config["chart_output_dir"], _config["weo_fetcher"])
+    except Exception as error:  # WEO Live access, unknown code or group: explain, do not retry blindly
+        return {"ok": False, "skill_id": skill_id, "error": f"{type(error).__name__}: {error}"}
+    frame = run["frame"]
+    lineage = {**run["lineage"], "skill_id": skill_id, "workbook": run["path"]}
+    retrieval_id = _register_frame(state, frame, lineage)
+    return {"ok": True, "skill_id": skill_id, "workbook": run["path"], "retrieval_id": retrieval_id,
+            "params": run["params"], "warnings": run["warnings"], "notes": run["notes"],
+            "rows": len(frame), "observations": _records(frame, 20),
+            "preview_notice": "The full table is in the dataset and the workbook; do not print every row."}
+
+
 def research_tool_result(name: str, arguments: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     if name == "lookup_team_countries":
         return lookup_team_countries(arguments)
+    if name in _CHART_TOOL_SKILLS:
+        return chart_tool_result(name, arguments, state)
     series = _RESEARCH_SERIES.get(name)
     if series is None:
         raise ValueError(f"Unsupported tool: {name}")
