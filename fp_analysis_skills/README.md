@@ -11,6 +11,8 @@ add a few lines at the three points below, and the app gains:
 | `r_minus_g` | Analysis (after hand-off) | r, g, r - g by country/year + group statistics + chart table |
 | `dspb` | Analysis | Debt-stabilizing primary balance, gap, share of countries below it by group |
 | `group_statistics` | Analysis | Mean / weighted mean / percentiles of any indicator by group and year |
+| `global_debt_trend` | Research (regular-update chart) | Team "Public debt to GDP ratio" chart (any WEO Live ratio) rebuilt from WEO Live into the Excel template |
+| `main_fiscal_indicator_trend` | Research (regular-update chart) | Fiscal Monitor Figure 1.4 (debt, interest, primary balance bands by income group) rebuilt from WEO Live as an Excel workbook |
 | `country_groups` | Background (both stages) | Country codes (ISO3 / IFS / name variants) and the team AE / EM / LIC classification; tool `lookup_team_countries` |
 
 The formulas come from the team scripts in `fadfp_useful_charts` (R minus G, DSPB, EMBIG,
@@ -52,6 +54,12 @@ fp_analysis_skills/
     aggregate.py            group_statistics, dspb_summary, chart_table
     bloomberg.py            EMBIG / 10Y yields from iData IMF.CSF:BBGDL (PX_LAST.D, chunks of 25)
     countries.py            country lookup (ISO3 / IFS code / name), aggregates, AE / EM / LIC groups
+    weo_live.py             direct WEO Live query (all countries, annual) -> country-year panel
+    trends.py               global_debt_trend, main_fiscal_indicator_trend (group stats, 80% coverage rule)
+    excel_charts.py         refills the Excel template (chart design kept) / builds the Figure 1.4 workbook
+    chart_updates.py        WEO Live -> statistics -> workbook, shared by the tools and the script
+  templates/global_debt_trend_template.xlsx   team Excel chart template (Public Debt to GDP ratio)
+  scripts/run_chart_update.py          runs either chart skill from the command line
   knowledge/                country tables (Country Codes.xlsx + team dummy file) and the EMBIG ticker table
   scripts/build_country_knowledge.py   rebuilds the country tables when either workbook changes
   scripts/build_embig_tickers.py       rebuilds knowledge/embig_tickers.csv from Bloomberg EMBIG tickers.xlsx
@@ -60,7 +68,7 @@ fp_analysis_skills/
   tests/test_skills.py      offline tests (synthetic data, fake Bloomberg fetcher)
 ```
 
-Dependencies: pandas, numpy (already in the app); `imf_datatools` only for the Bloomberg tools.
+Dependencies: pandas, numpy (already in the app); `imf_datatools` for the Bloomberg tools and the WEO Live chart skills; `openpyxl` for the Figure 1.4 workbook.
 Tested with pandas 2.1 / 2.2.
 
 ## Integration (three small edits)
@@ -102,6 +110,19 @@ configure(
     # fetcher=..., group_expander=..., output_saver=...   defaults: imf_datatools, idata_client.expand_country_group,
     #                                                     dataset_store.save_output
 )
+```
+
+## Regular-update charts (no hand-off needed)
+
+`run_global_debt_trend` and `run_main_fiscal_indicator_trend` are added to `RESEARCH_TOOLS` with the
+other retrieval shortcuts, so step 1 of the integration above already enables them. Each call queries
+WEO Live (`imf_datatools`, `PRIVATE = True`), writes an Excel workbook to `~/Downloads` (change with
+`configure(chart_output_dir=...)`), and saves the statistics table as the turn's dataset, like
+`external_tool_result`. Without the app:
+
+```bash
+python scripts/run_chart_update.py global_debt_trend
+python scripts/run_chart_update.py main_fiscal_indicator_trend
 ```
 
 ## Before first use

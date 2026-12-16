@@ -28,8 +28,9 @@ class Requirement:
 class Skill:
     id: str
     title: str
-    stage: str                      # "research" (retrieval shortcut), "analysis" (runs on handed-off data)
-                                    # or "background" (reference knowledge used by the others)
+    stage: str                      # "research" (retrieval shortcut), "analysis" (runs on handed-off data),
+                                    # "update" (regular-update chart: fetches WEO Live itself and rebuilds
+                                    # a team chart) or "background" (reference knowledge used by the others)
     summary: str
     reference: str                  # method note, relative to the skill folder
     required: tuple[Requirement, ...] = ()
@@ -136,6 +137,38 @@ SKILLS: dict[str, Skill] = {skill.id: skill for skill in (
         origin="fadfp_useful_charts/DSPB/dspb.py",
         params={"start_year": 2000, "end_year": None, "groups": ["income"], "weight": "auto",
                 "outlier_floor": -10.0},
+    ),
+    Skill(
+        id="global_debt_trend",
+        title="Global Debt Trend (regular-update chart)",
+        stage="update",
+        summary="Fetch one indicator and its weight from WEO Live, compute per group and year the mean, "
+                "weighted average, median and percentiles, and refill the team Excel chart template "
+                "(default: general government gross debt, % of GDP, for Global / United States / China).",
+        reference="references/global_debt_trend.md",
+        required=(Requirement("GGXWDG_GDP", "General government gross debt (% of GDP)",
+                              "default indicator (any WEO Live ratio can be chosen)"),),
+        weight=NGDP_FY_USD,
+        origin="fadfp_useful_charts/Public debt-to-GDP/public_debt_to_gdp.py + Public Debt to GDP ratio_20251016.xlsx",
+        params={"indicator": "GGXWDG_GDP", "weight": FISCAL_WEIGHT, "groups": ["Global", "USA", "CHN"],
+                "start_year": 2000, "end_year": None, "min_weight_coverage": 80},
+    ),
+    Skill(
+        id="main_fiscal_indicator_trend",
+        title="Main Fiscal Indicator Trend (Fiscal Monitor Figure 1.4)",
+        stage="update",
+        summary="Fetch debt, interest and overall balance (% of GDP) from WEO Live and rebuild FM Figure 1.4: "
+                "for AE / EM / LIC the interquartile band, the weighted average (AE excl. US, EM excl. China), "
+                "the United States and China, and the global weighted average; debt, interest, primary balance.",
+        reference="references/main_fiscal_indicator_trend.md",
+        required=(Requirement("GGXWDG_GDP", "General government gross debt (% of GDP)", "panel 1"),
+                  Requirement("GGEI_GDP", "General government interest expense (% of GDP)", "panel 2; primary balance"),
+                  Requirement("GGXCNL_GDP", "General government net lending/borrowing (% of GDP)",
+                              "primary balance = GGXCNL_GDP + GGEI_GDP (panel 3)")),
+        weight=NGDP_FY_USD,
+        origin="FM conjunctural package 2025-09_FM-conjunctural-replication: plotPrimaryBalanceBands.py (Figure 1.4)",
+        params={"weight": FISCAL_WEIGHT, "start_year": 2015, "end_year": 2031, "min_weight_coverage": 80,
+                "first_projection_year": None},
     ),
     Skill(
         id="group_statistics",
