@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FP data agent framework</title>
+<meta name="claude:search" content="A short overview of a fiscal data agent: a Knowledge Base of five compact topics (metadata, data context, weighting, concepts and calculations, chart guidelines) and a Chart Workflow flowchart that routes each request to an exact match, a variation or a new chart type. Similar to a one-slide system architecture brief.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);
+--card:light-dark(#ffffff,#0d3343);--soft:light-dark(#4a6470,#9fc3cf);
+--line:light-dark(#b9dbe6,#1f4a5b);--pink:#ff2e7e;--pinkbg:light-dark(#ffe3ee,#4a1430);
+--deep:light-dark(#06222e,#dff1f7);--deepink:light-dark(#dff1f7,#06222e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:clamp(24px,2.8vw,34px);margin-bottom:22px}
+h3{font-size:18px;margin-bottom:8px}
+p{margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.meta{font-size:13px;color:var(--soft);margin-bottom:12px}
+.sub{font-size:17px;color:var(--soft);margin-top:10px}
+
+.kb{background:var(--card)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+.tile{background:var(--bg);border-radius:12px;padding:16px 18px}
+.tile ul{margin:0;padding-left:18px;font-size:15px}
+.tile li{margin:3px 0}
+
+.flow{display:grid;gap:0;justify-items:center}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 20px;text-align:center;font-weight:500;max-width:460px;width:100%}
+.box.dark{background:var(--deep);color:var(--deepink);border-color:var(--deep)}
+.box small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+.box.dark small{color:inherit;opacity:.75}
+.down{width:2px;height:26px;background:var(--ink);position:relative}
+.down::after{content:"";position:absolute;left:-5px;bottom:-1px;border:6px solid transparent;border-top:8px solid var(--ink);border-bottom:0}
+.fork{width:min(100%,960px);height:26px;border:2px solid var(--ink);border-bottom:0;border-radius:10px 10px 0 0;margin-top:-1px}
+.paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(100%,1080px)}
+.path{display:grid;gap:8px;align-content:start}
+.path .box{max-width:none}
+.tag{font-family:"Space Grotesk",sans-serif;font-size:19px;font-weight:600}
+.box.hot{border:2px solid var(--pink)}
+.box.hot .tag{color:var(--pink)}
+.end{font-size:14px;padding:10px 14px;border-radius:10px;background:var(--pinkbg);text-align:center}
+.end.plain{background:var(--card);border:1px dashed var(--line)}
+@media(max-width:720px){.paths{grid-template-columns:minmax(0,1fr)}.fork{display:none}}
+
+.note{font-size:14px;color:var(--soft);text-align:center;margin-top:22px}
+</style>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:8px">
+ <div class="wrap">
+  <p class="meta">FP data agent · December 2026</p>
+  <h1>Knowledge Base + Chart Workflow</h1>
+  <p class="sub">What the agent knows, and how it turns a chart request into a chart.</p>
+ </div>
+</header>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Knowledge Base</h2>
+  <div class="tiles" style="background:var(--card);border-radius:16px;padding:18px">
+   <div class="tile"><h3>Metadata</h3><ul><li>Country name variations</li><li>IFS ↔ ISO codes</li><li>Country group definitions</li></ul></div>
+   <div class="tile"><h3>Data context</h3><ul><li>WEO vintages (iData API)</li><li>WEO Live</li></ul></div>
+   <div class="tile"><h3>Weighting</h3><ul><li>Fiscal: NGDP_FY (USD)</li><li>Non-fiscal: confirm NGDPD</li></ul></div>
+   <div class="tile"><h3>Concepts &amp; calculations</h3><ul><li>r − g</li><li>Debt-stabilizing primary balance</li></ul></div>
+   <div class="tile"><h3>Chart guidelines</h3><ul><li>Fonts and colours</li><li>Grid lines</li><li>IMF source footnote</li></ul></div>
+  </div>
+  <p class="note" style="text-align:left;margin-top:12px">Shared by data retrieval, analysis and charting.</p>
+ </div>
+</section>
+
+<section class="band kb">
+ <div class="wrap">
+  <h2>Chart Workflow</h2>
+  <div class="flow">
+   <div class="box">User chart request</div>
+   <div class="down"></div>
+   <div class="box dark">Search the Chart Library index<small>Show the match to the user to confirm</small></div>
+   <div class="down"></div>
+   <div class="fork"></div>
+   <div class="paths">
+    <div class="path">
+     <div class="box"><span class="tag">Exact match</span><small>Same chart as in the Library</small></div>
+     <div class="end plain">Reuse it</div>
+    </div>
+    <div class="path">
+     <div class="box"><span class="tag">Variation</span><small>Swap country group, series, years…</small></div>
+     <div class="end plain">Process directly · not added to Library</div>
+    </div>
+    <div class="path">
+     <div class="box hot"><span class="tag">New chart type</span><small>Not in the Library</small></div>
+     <div class="end">Build it · give the user the code · ask whether to add it to the Library</div>
+    </div>
+   </div>
+  </div>
+  <p class="note">The Library is a file: only a one-line-per-chart index is loaded; full definitions load on match.</p>
+ </div>
+</section>
+
+</body>
+</html>
