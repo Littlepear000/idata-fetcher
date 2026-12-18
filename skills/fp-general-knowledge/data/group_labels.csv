@@ -1,0 +1,32 @@
+group,label,n_countries
+ae,Advanced Economies,43
+em,Emerging Markets,96
+lic,Low-Income Developing Countries,58
+emde,Emerging Market and Developing Economies (EM + LIC),154
+oil_exporter,Oil exporters,26
+region_afr,IMF region: Africa,45
+region_apd,IMF region: Asia and Pacific,36
+region_eur,IMF region: Europe,46
+region_mcd,IMF region: Middle East and Central Asia,30
+region_whd,IMF region: Western Hemisphere,34
+prgt,PRGT-eligible,69
+fcs_24,"Fragile and conflict-affected states, 2024 list (to confirm)",37
+fcs_25,"Fragile and conflict-affected states, 2025 list (to confirm)",39
+fcs,Fragile and conflict-affected states,39
+noagg,All countries (no aggregates),198
+g7,G7,7
+g20,G20,19
+g20_adv,G20 advanced,9
+g20_em,G20 emerging,10
+ea,Euro area,21
+eu,European Union,27
+ae_noUS,AE excl. United States,42
+em_nochina,EM excl. China,95
+adv_eur,Advanced Europe,32
+em_eur,Emerging Europe,14
+emde_nochina,EMDE excl. China,153
+lac,Latin America and the Caribbean,33
+em_asia,Emerging Asia,20
+lic_asia,Low-income Asia,10
+ssa,Sub-Saharan Africa,45
+mena,Middle East and North Africa,32
